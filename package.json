@@ -1,0 +1,28 @@
+{
+  "name": "student-platform",
+  "private": true,
+  "engines": {
+    "node": ">=22.13"
+  },
+  "workspaces": [
+    "apps/web",
+    "packages/core",
+    "packages/tests"
+  ],
+  "scripts": {
+    "dev": "npm run dev -w @student/web",
+    "build": "npm run build -w @student/web",
+    "typecheck": "tsc --noEmit -p apps/web && tsc --noEmit -p packages/tests",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "tsx packages/core/src/db/migrate.ts",
+    "test:unit": "npm run unit -w @student/tests",
+    "test:integration": "npm run integration -w @student/tests"
+  },
+  "devDependencies": {
+    "drizzle-kit": "^0.31.0",
+    "tsx": "^4.20.0",
+    "typescript": "~5.9.0",
+    "@types/node": "^22.0.0",
+    "@types/pg": "^8.15.0"
+  }
+}

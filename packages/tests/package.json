@@ -1,0 +1,13 @@
+{
+  "name": "@student/tests",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "unit": "tsx --test auth.unit.test.ts",
+    "integration": "tsx --test auth.integration.test.ts"
+  },
+  "dependencies": {
+    "@student/core": "*",
+    "drizzle-orm": "^0.45.0"
+  }
+}

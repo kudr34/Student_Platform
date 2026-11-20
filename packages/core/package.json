@@ -1,0 +1,17 @@
+{
+  "name": "@student/core",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./auth": "./src/auth/index.ts",
+    "./auth/validation": "./src/auth/validation.ts",
+    "./db": "./src/db/index.ts"
+  },
+  "dependencies": {
+    "better-auth": "1.7.27",
+    "@better-auth/drizzle-adapter": "1.7.27",
+    "drizzle-orm": "^0.45.0",
+    "pg": "^8.16.0",
+    "zod": "^4.0.0"
+  }
+}
