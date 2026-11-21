@@ -8,7 +8,7 @@ const databaseUrl = process.env.DATABASE_URL;
 
 export default defineConfig({
   dialect: "postgresql",
-  schema: "./packages/core/src/db/auth-schema.ts",
+  schema: "./packages/core/src/db/*-schema.ts",
   out: "./packages/core/src/db/migrations",
   ...(databaseUrl ? { dbCredentials: { url: databaseUrl } } : {}),
 });

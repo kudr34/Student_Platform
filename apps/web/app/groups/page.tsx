@@ -1,17 +1,21 @@
-import { headers } from "next/headers";
-import { redirect } from "next/navigation";
-import { getAuth } from "../lib/auth";
-import { SignOutButton } from "../ui/sign-out-button";
+import { listGroups } from "@student/core/groups";
+import { getDb } from "../lib/auth";
+import { requireUser } from "../lib/session";
+import { Workspace } from "../ui/workspace";
+import { CreateGroupForm } from "./create-group-form";
 
 export default async function GroupsPage() {
-  const session = await getAuth().api.getSession({ headers: await headers() });
-  if (!session) redirect("/sign-in");
+  const user = await requireUser();
+  const groups = await listGroups(getDb(), user.id);
 
   return (
-    <>
+    <Workspace name={user.name} section="groups" groups={groups}>
       <h1>Мои группы</h1>
-      <p>Вы вошли как {session.user.name} ({session.user.email}).</p>
-      <SignOutButton />
-    </>
+      {!groups.length && <p>У вас пока нету групп.</p>}
+      <section className="course-card">
+        <h2>Новая группа</h2>
+        <CreateGroupForm />
+      </section>
+    </Workspace>
   );
 }

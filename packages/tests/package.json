@@ -3,8 +3,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "unit": "tsx --test auth.unit.test.ts",
-    "integration": "tsx --test auth.integration.test.ts"
+    "unit": "tsx --test *.unit.test.ts",
+    "integration": "tsx --test --test-concurrency=1 *.integration.test.ts"
   },
   "dependencies": {
     "@student/core": "*",

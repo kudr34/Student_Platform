@@ -1,40 +1,20 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { existsSync } from "node:fs";
-import { loadEnvFile } from "node:process";
 import { after, before, test } from "node:test";
-import { fileURLToPath } from "node:url";
 import { eq, inArray } from "drizzle-orm";
-import { migrate } from "drizzle-orm/node-postgres/migrator";
 import { createAuth } from "@student/core/auth";
-import { connectDatabase, user } from "@student/core/db";
+import { user } from "@student/core/db";
+import { connectTestDatabase } from "./test-database";
 
-const envFile = fileURLToPath(new URL("../../.env", import.meta.url));
-if (existsSync(envFile)) loadEnvFile(envFile);
-
-const url = process.env.TEST_DATABASE_URL;
-if (!url || new URL(url).pathname !== "/app_test") {
-  throw new Error("TEST_DATABASE_URL must point to app_test.");
-}
-
-const { db, pool } = connectDatabase(url);
+const { db, pool, prepare } = connectTestDatabase();
 const baseURL = "http://localhost:3000";
 const auth = createAuth(db, baseURL, randomUUID() + randomUUID());
 const emails: string[] = [];
-let connectedToTestDatabase = false;
-
-before(async () => {
-  const { rows } = await pool.query<{ name: string }>("select current_database() as name");
-  assert.equal(rows[0].name, "app_test");
-  connectedToTestDatabase = true;
-  await migrate(db, {
-    migrationsFolder: fileURLToPath(new URL("../core/src/db/migrations", import.meta.url)),
-  });
-});
+before(prepare);
 
 after(async () => {
   try {
-    if (connectedToTestDatabase && emails.length) {
+    if (emails.length) {
       await db.delete(user).where(inArray(user.email, emails));
     }
   } finally {

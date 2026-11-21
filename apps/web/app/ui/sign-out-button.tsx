@@ -16,7 +16,7 @@ export function SignOutButton() {
         setFailed(true);
         return;
       }
-      window.location.replace("/sign-in");
+      window.location.replace("/");
     } catch {
       setFailed(true);
     } finally {

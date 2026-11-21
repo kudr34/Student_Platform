@@ -15,6 +15,7 @@
     "typecheck": "tsc --noEmit -p apps/web && tsc --noEmit -p packages/tests",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "tsx packages/core/src/db/migrate.ts",
+    "demo:prepare": "tsx --env-file=.env scripts/lab2-demo.ts",
     "test:unit": "npm run unit -w @student/tests",
     "test:integration": "npm run integration -w @student/tests"
   },

@@ -5,7 +5,7 @@ import { useState, type FormEvent } from "react";
 import { maxPasswordLength, minPasswordLength, signInSchema, signUpSchema } from "@student/core/auth/validation";
 import { authClient } from "../lib/auth-client";
 
-export function AuthForm({ mode }: { mode: "sign-up" | "sign-in" }) {
+export function AuthForm({ mode, returnTo }: { mode: "sign-up" | "sign-in"; returnTo: string }) {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
   const signingUp = mode === "sign-up";
@@ -30,7 +30,7 @@ export function AuthForm({ mode }: { mode: "sign-up" | "sign-in" }) {
         ? await authClient.signUp.email(parsed.data)
         : await authClient.signIn.email(parsed.data);
       if (!result.error) {
-        window.location.assign("/groups");
+        window.location.assign(returnTo);
         return;
       }
       switch (result.error.code) {
@@ -75,7 +75,10 @@ export function AuthForm({ mode }: { mode: "sign-up" | "sign-in" }) {
         <button disabled={pending}>{pending ? "Отправка…" : signingUp ? "Зарегистрироваться" : "Войти"}</button>
       </form>
       <p>
-        <Link href={signingUp ? "/sign-in" : "/sign-up"}>
+        <Link href={{
+          pathname: signingUp ? "/sign-in" : "/sign-up",
+          query: returnTo === "/" ? undefined : { next: returnTo },
+        }}>
           {signingUp ? "Войти в аккаунт" : "Зарегистрироваться"}
         </Link>
       </p>

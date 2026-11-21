@@ -5,7 +5,13 @@
   "exports": {
     "./auth": "./src/auth/index.ts",
     "./auth/validation": "./src/auth/validation.ts",
-    "./db": "./src/db/index.ts"
+    "./db": "./src/db/index.ts",
+    "./groups": "./src/groups/index.ts",
+    "./groups/rules": "./src/groups/rules.ts",
+    "./assignments": "./src/assignments/index.ts",
+    "./assignments/rules": "./src/assignments/rules.ts",
+    "./schedule": "./src/schedule/index.ts",
+    "./schedule/rules": "./src/schedule/rules.ts"
   },
   "dependencies": {
     "better-auth": "1.7.27",
