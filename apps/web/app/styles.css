@@ -188,7 +188,20 @@ body > main:has(.workspace) { width: 100%; margin: 0; padding: 0; border: 0; bor
 .journal-scroll { overflow-x: auto; }
 .journal-scroll th, .journal-scroll td { min-width: 6rem; }
 
-@media (max-width: 950px) {
+@media (min-width: 761px) {
+  .workspace { display: grid; grid-template-columns: 14rem minmax(0, 1fr); }
+  .workspace-header { border-bottom: 0; border-inline-end: 1px solid var(--line); }
+  .workspace-bar { flex-direction: column; align-items: stretch; padding: 1rem; }
+  .workspace-bar nav { display: grid; gap: 0.25rem; }
+  .workspace-bar nav a[aria-current] { box-shadow: inset 3px 0 var(--accent); }
+  .workspace-profile {
+    justify-content: space-between;
+    padding-top: 1rem;
+    border-top: 1px solid var(--line);
+  }
+}
+
+@media (max-width: 1100px) {
   .schedule-overview { grid-template-columns: minmax(0, 1fr); }
 }
 

@@ -43,28 +43,6 @@ export default async function GroupPage({ params }: { params: Promise<{ groupId:
         <a href="#group-assignments">Задания</a>
       </nav>
       <GroupSchedule groupId={groupId} timezone={group.timezone} owner={group.role === "owner"} lessons={lessons} />
-      {invitations && (
-        <section className="course-card">
-          <h2>Приглашения</h2>
-          <p>Ссылка действует 7 дней и подходит для нескольких учеников.</p>
-          <InviteForm groupId={groupId} visibleIds={invitations.map(({ id }) => id)} />
-          {invitations.length > 0 && (
-            <ul>
-              {invitations.map((invite) => {
-                const status = inviteStatus(invite);
-                return (
-                  <li key={invite.id}>
-                    {statusLabels[status]} · до {groupDate(invite.expiresAt, group.timezone)}
-                    {status === "active" && (
-                      <ActionForm action={revokeInviteAction.bind(null, groupId, invite.id)} label="Отозвать" returnTo={`/groups/${groupId}`} />
-                    )}
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-        </section>
-      )}
       <section className="course-card">
         <h2 id="group-assignments">Задания</h2>
         {group.role === "owner" && (
@@ -95,6 +73,28 @@ export default async function GroupPage({ params }: { params: Promise<{ groupId:
           })}</tbody>
         </table>}
       </section>}
+      {invitations && (
+        <section className="course-card">
+          <h2>Приглашения</h2>
+          <p>Ссылка действует 7 дней и подходит для нескольких учеников.</p>
+          <InviteForm groupId={groupId} visibleIds={invitations.map(({ id }) => id)} />
+          {invitations.length > 0 && (
+            <ul>
+              {invitations.map((invite) => {
+                const status = inviteStatus(invite);
+                return (
+                  <li key={invite.id}>
+                    {statusLabels[status]} · до {groupDate(invite.expiresAt, group.timezone)}
+                    {status === "active" && (
+                      <ActionForm action={revokeInviteAction.bind(null, groupId, invite.id)} label="Отозвать" returnTo={`/groups/${groupId}`} />
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </section>
+      )}
     </Workspace>
   );
 }
