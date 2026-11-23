@@ -10,6 +10,7 @@ test("registration trims the name and normalizes the email", () => {
 
 test("registration rejects a blank name and malformed email", () => {
   assert.equal(signUpSchema.safeParse({ ...valid, name: "  " }).success, false);
+  assert.equal(signUpSchema.safeParse({ ...valid, name: "Ан\0на" }).success, false);
   assert.equal(signUpSchema.safeParse({ ...valid, email: "anna" }).success, false);
 });
 

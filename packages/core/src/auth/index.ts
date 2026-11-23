@@ -9,6 +9,16 @@ export function createAuth(db: ReturnType<typeof connectDatabase>["db"], baseURL
   return betterAuth({
     baseURL,
     secret,
+    logger: {
+      level: "warn",
+      log(level) {
+        // Better Auth may include query parameters and request data in log arguments.
+        if (level === "error") console.error("Authentication error. Check auth configuration and database health.");
+        if (level === "warn") console.warn("Authentication warning.");
+      },
+    },
+    // Return known API errors through Better Auth and let the route catch unexpected failures.
+    onAPIError: { throw: true },
     database: drizzleAdapter(db, { provider: "pg", schema, transaction: true }),
     emailAndPassword: {
       enabled: true,

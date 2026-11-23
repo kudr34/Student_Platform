@@ -2,13 +2,13 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { assignmentDetails } from "@student/core/assignments";
 import { submissionStatus } from "@student/core/assignments/rules";
-import { listGroups } from "@student/core/groups";
 import { groupIdSchema } from "@student/core/groups/rules";
-import { getDb } from "../../lib/auth";
+import { readFromDatabase } from "../../lib/auth";
 import { groupDate, statusLabels } from "../../lib/course-format";
 import { requireUser } from "../../lib/session";
+import { CourseDisclosure } from "../../ui/course-disclosure";
 import { Workspace } from "../../ui/workspace";
-import { AnswerForm, GradeForm } from "../forms";
+import { AnswerForm, EditAssignmentForm, GradeForm } from "../forms";
 
 function SavedAnswer({ answer }: { answer: { answerText: string | null; answerUrl: string | null } }) {
   return (
@@ -21,23 +21,26 @@ function SavedAnswer({ answer }: { answer: { answerText: string | null; answerUr
 
 export default async function AssignmentPage({ params }: { params: Promise<{ assignmentId: string }> }) {
   const { assignmentId } = await params;
-  const user = await requireUser();
   if (!groupIdSchema.safeParse(assignmentId).success) notFound();
+  const user = await requireUser(`/assignments/${assignmentId}`);
 
-  const db = getDb();
-  const [details, groups] = await Promise.all([assignmentDetails(db, user.id, assignmentId), listGroups(db, user.id)]);
+  const details = await readFromDatabase((db) => assignmentDetails(db, user.id, assignmentId));
   if (!details) notFound();
   const { assignment, timezone } = details;
   const status = details.role === "student" ? submissionStatus(assignment.deadlineAt, details.joinedAt, details.answer) : null;
   const canSubmit = status === "pending" || (status === "submitted" && assignment.deadlineAt > new Date());
 
   return (
-    <Workspace name={user.name} section="groups" groups={groups} selected={assignment.groupId}>
-      <p><Link href={`/groups/${assignment.groupId}`}>Назад к группе</Link></p>
+    <Workspace name={user.name} section="groups">
+      <Link className="back-link" href={`/groups/${assignment.groupId}`}>Назад к группе</Link>
       <section className="course-card">
         <h1>{assignment.title}</h1>
         <p className="preserve-lines">{assignment.description}</p>
         <p>Дедлайн · {groupDate(assignment.deadlineAt, timezone)}</p>
+        {details.role === "owner" && <CourseDisclosure kind="edit" label="Редактировать задание">
+          <EditAssignmentForm groupId={assignment.groupId} assignmentId={assignment.id}
+            content={{ title: assignment.title, description: assignment.description }} />
+        </CourseDisclosure>}
       </section>
       {details.role === "owner" && (
         <section className="course-card">

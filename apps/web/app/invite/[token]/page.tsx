@@ -2,8 +2,9 @@ import Link from "next/link";
 import { getInvite } from "@student/core/groups";
 import { inviteTokenSchema } from "@student/core/groups/rules";
 import { joinGroupAction } from "../../groups/actions";
-import { getDb } from "../../lib/auth";
+import { readFromDatabase } from "../../lib/auth";
 import { currentUser } from "../../lib/session";
+import { ActionForm } from "../../ui/action-form";
 
 const messages = {
   revoked: "Ссылка была отозвана.",
@@ -14,7 +15,7 @@ const messages = {
 export default async function InvitePage({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
   const invite = inviteTokenSchema.safeParse(token).success
-    ? await getInvite(getDb(), token)
+    ? await readFromDatabase((db) => getInvite(db, token))
     : { status: "missing" } as const;
 
   if (invite.status !== "active") {
@@ -34,9 +35,7 @@ export default async function InvitePage({ params }: { params: Promise<{ token: 
       <h1>Приглашение в группу</h1>
       <p>Группа «{invite.groupName}»</p>
       {user ? (
-        <form action={joinGroupAction.bind(null, token)}>
-          <button>Вступить</button>
-        </form>
+        <ActionForm action={joinGroupAction.bind(null, token)} label="Вступить" returnTo={`/invite/${token}`} />
       ) : (
         <>
           <p>Войдите или зарегистрируйтесь, чтобы вступить в группу.</p>

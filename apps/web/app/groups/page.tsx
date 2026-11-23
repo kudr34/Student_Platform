@@ -1,17 +1,31 @@
+import Link from "next/link";
 import { listGroups } from "@student/core/groups";
-import { getDb } from "../lib/auth";
+import { readFromDatabase } from "../lib/auth";
 import { requireUser } from "../lib/session";
 import { Workspace } from "../ui/workspace";
 import { CreateGroupForm } from "./create-group-form";
 
+const roles = { owner: "Преподаватель", assistant: "Ассистент", student: "Ученик" };
+
 export default async function GroupsPage() {
-  const user = await requireUser();
-  const groups = await listGroups(getDb(), user.id);
+  const user = await requireUser("/groups");
+  const groups = await readFromDatabase((db) => listGroups(db, user.id));
 
   return (
-    <Workspace name={user.name} section="groups" groups={groups}>
+    <Workspace name={user.name} section="groups">
       <h1>Мои группы</h1>
-      {!groups.length && <p>У вас пока нету групп.</p>}
+      <section className="course-card">
+        <h2>Список групп</h2>
+        {!groups.length ? <p>У вас пока нет групп.</p> : (
+          <ul className="course-list">{groups.map((group) => (
+            <li key={group.id}>
+              <Link href={`/groups/${group.id}`}>
+                <span>{group.name}<small>{roles[group.role]}</small></span>
+              </Link>
+            </li>
+          ))}</ul>
+        )}
+      </section>
       <section className="course-card">
         <h2>Новая группа</h2>
         <CreateGroupForm />

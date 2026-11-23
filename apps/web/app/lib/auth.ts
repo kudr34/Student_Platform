@@ -1,5 +1,6 @@
 import { createAuth } from "@student/core/auth";
 import { connectDatabase } from "@student/core/db";
+import { unstable_rethrow } from "next/navigation";
 
 let database: ReturnType<typeof connectDatabase>["db"] | undefined;
 let auth: ReturnType<typeof createAuth> | undefined;
@@ -10,6 +11,15 @@ export function getDb() {
   if (!DATABASE_URL) throw new Error("Set DATABASE_URL.");
   database = connectDatabase(DATABASE_URL).db;
   return database;
+}
+
+export async function readFromDatabase<Result>(read: (db: ReturnType<typeof getDb>) => Promise<Result>) {
+  try {
+    return await read(getDb());
+  } catch (error) {
+    unstable_rethrow(error);
+    throw new Error("Unable to read application data.");
+  }
 }
 
 export function getAuth() {

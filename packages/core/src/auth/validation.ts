@@ -9,6 +9,7 @@ export const signInSchema = z.object({
 });
 
 export const signUpSchema = signInSchema.extend({
-  name: z.string().trim().min(1, "Введите отображаемое имя."),
+  name: z.string().trim().min(1, "Введите отображаемое имя.")
+    .refine((name) => !name.includes("\0"), "Удалите недопустимый символ из отображаемого имени."),
   password: signInSchema.shape.password.min(minPasswordLength, "Пароль должен содержать не менее 8 символов."),
 });

@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { after, before, test } from "node:test";
-import { assignmentDetails, gradeAnswer, groupAssignments, groupJournal, publishAssignment, saveAnswer, upcomingDeadlines } from "@student/core/assignments";
+import { assignmentDetails, editAssignment, gradeAnswer, groupAssignments, groupJournal, publishAssignment, saveAnswer, upcomingDeadlines } from "@student/core/assignments";
 import { submissionStatus } from "@student/core/assignments/rules";
 import { user } from "@student/core/db";
 import { createGroup, createInvite, joinGroup } from "@student/core/groups";
-import { cancelLesson, createLesson, groupLessons, monthLessons, moveLesson } from "@student/core/schedule";
+import { cancelLesson, createLesson, editLesson, groupLessons, monthLessons, moveLesson } from "@student/core/schedule";
 import { inArray } from "drizzle-orm";
 import { connectTestDatabase } from "./test-database";
 
@@ -192,16 +192,66 @@ test("only the owning group can change a lesson, and cancellation persists acros
   const lesson = await createLesson(db, owner, groupId, input);
   assert.ok(lesson);
   const interval = { startsAt: new Date(now + 30000), endsAt: new Date(now + 40000) };
-  assert.equal(await moveLesson(db, other, otherGroup, lesson.id, interval), null);
-  assert.equal(await cancelLesson(db, student, groupId, lesson.id), null);
-  assert.equal(await cancelLesson(db, other, otherGroup, lesson.id), null);
-  assert.equal((await moveLesson(db, owner, groupId, lesson.id, interval))?.startsAt.getTime(), interval.startsAt.getTime());
+  assert.equal(await moveLesson(db, other, otherGroup, lesson.id, input, interval), null);
+  assert.equal(await cancelLesson(db, student, groupId, lesson.id, input), null);
+  assert.equal(await cancelLesson(db, other, otherGroup, lesson.id, input), null);
+  assert.equal((await moveLesson(db, owner, groupId, lesson.id, input, interval))?.startsAt.getTime(), interval.startsAt.getTime());
+  assert.equal(await moveLesson(db, owner, groupId, lesson.id, input, { ...interval, endsAt: new Date(now + 50000) }), null);
+  assert.equal(await cancelLesson(db, owner, groupId, lesson.id, input), null);
   assert.equal((await groupLessons(db, student, groupId))[0].startsAt.getTime(), interval.startsAt.getTime());
   assert.deepEqual(await groupLessons(db, owner, otherGroup), []);
-  const cancelled = await cancelLesson(db, owner, groupId, lesson.id);
+  const cancelled = await cancelLesson(db, owner, groupId, lesson.id, interval);
   assert.ok(cancelled?.cancelledAt);
-  assert.equal((await cancelLesson(db, owner, groupId, lesson.id))?.cancelledAt?.getTime(), cancelled.cancelledAt.getTime());
-  assert.equal(await moveLesson(db, owner, groupId, lesson.id, input), null);
+  assert.equal((await cancelLesson(db, owner, groupId, lesson.id, interval))?.cancelledAt?.getTime(), cancelled.cancelledAt.getTime());
+  assert.equal(await moveLesson(db, owner, groupId, lesson.id, interval, input), null);
   assert.equal((await groupLessons(db, student, groupId))[0].cancelledAt?.getTime(), cancelled.cancelledAt.getTime());
   assert.deepEqual(await monthLessons(db, student, new Date(now), new Date(now + 50000)), []);
+});
+
+test("the month calendar includes an overnight lesson from the previous month", async () => {
+  const { owner, student, groupId } = await setup();
+  const monthStart = new Date("2026-04-01T00:00:00Z");
+  const monthEnd = new Date("2026-05-01T00:00:00Z");
+  const input = {
+    title: "Лекция", kind: "lecture" as const, location: "Аудитория 1",
+    startsAt: new Date("2026-03-31T23:00:00Z"), endsAt: new Date("2026-04-01T01:00:00Z"),
+  };
+  const overnight = await createLesson(db, owner, groupId, input);
+  await createLesson(db, owner, groupId, { ...input, endsAt: monthStart });
+  const calendar = await monthLessons(db, student, monthStart, monthEnd);
+  assert.deepEqual(calendar.map(({ lesson }) => lesson.id), [overnight?.id]);
+});
+
+test("editing course content is owner-only and rejects stale drafts without affecting schedule or submissions", async () => {
+  const { owner, student, groupId } = await setup();
+  const anotherGroup = await group(owner);
+  const assignment = await publish(owner, groupId);
+  assert.equal(await saveAnswer(db, student, assignment.id, 0, answer), "saved");
+  const before = await assignmentDetails(db, student, assignment.id);
+  assert.equal(before?.role, "student");
+  assert.ok(before.answer);
+  assert.equal(await gradeAnswer(db, owner, assignment.id, before.answer.id, 1, 5), "saved");
+  const original = { title: assignment.title, description: assignment.description };
+  const revised = { title: "Уточнённое задание", description: "Обновлённая методичка" };
+  assert.equal(await editAssignment(db, student, groupId, assignment.id, original, revised), null);
+  assert.equal(await editAssignment(db, owner, anotherGroup, assignment.id, original, revised), null);
+  assert.ok(await editAssignment(db, owner, groupId, assignment.id, original, revised));
+  assert.equal(await editAssignment(db, owner, groupId, assignment.id, original, original), null);
+  const after = await assignmentDetails(db, student, assignment.id);
+  assert.equal(after?.role, "student");
+  assert.deepEqual(after.assignment, { ...assignment, ...revised });
+  assert.equal(after.answer?.answerText, answer.text);
+  assert.equal(after.answer?.grade, 5);
+
+  const lessonDetails = { title: "Практика", kind: "practice" as const, location: "101", meetingUrl: null };
+  const endsAt = new Date(Date.now() - 3600000);
+  const startsAt = new Date(endsAt.getTime() - 3600000);
+  const lesson = await createLesson(db, owner, groupId, { ...lessonDetails, startsAt, endsAt });
+  assert.ok(lesson);
+  const movedRoom = { ...lessonDetails, title: "Практика по теме", location: "202" };
+  assert.equal(await editLesson(db, student, groupId, lesson.id, lessonDetails, movedRoom), null);
+  assert.equal(await editLesson(db, owner, anotherGroup, lesson.id, lessonDetails, movedRoom), null);
+  assert.ok(await editLesson(db, owner, groupId, lesson.id, lessonDetails, movedRoom));
+  assert.equal(await editLesson(db, owner, groupId, lesson.id, lessonDetails, lessonDetails), null);
+  assert.deepEqual(await groupLessons(db, student, groupId), [{ ...lesson, ...movedRoom }]);
 });

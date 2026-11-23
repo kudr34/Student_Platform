@@ -1,18 +1,19 @@
-import { and, asc, eq, exists, gte, isNull, lt, sql } from "drizzle-orm";
+import { and, asc, eq, exists, gt, isNull, lt, sql } from "drizzle-orm";
 import type { connectDatabase } from "../db";
 import { lessons } from "../db/course-schema";
 import { groups, memberships } from "../db/group-schema";
 
 type Db = ReturnType<typeof connectDatabase>["db"];
 type Interval = { startsAt: Date; endsAt: Date };
-type NewLesson = Interval & Pick<typeof lessons.$inferInsert, "title" | "kind" | "location" | "meetingUrl">;
+export type LessonDetails = Pick<typeof lessons.$inferSelect, "title" | "kind" | "location" | "meetingUrl">;
+type NewLesson = Interval & Pick<typeof lessons.$inferInsert, keyof LessonDetails>;
 
 export function monthLessons(db: Db, userId: string, start: Date, end: Date) {
   return db.select({ lesson: lessons, group: groups.name, timezone: groups.timezone })
     .from(lessons)
     .innerJoin(groups, eq(groups.id, lessons.groupId))
     .innerJoin(memberships, and(eq(memberships.groupId, groups.id), eq(memberships.userId, userId)))
-    .where(and(gte(lessons.startsAt, start), lt(lessons.startsAt, end), isNull(lessons.cancelledAt)))
+    .where(and(gt(lessons.endsAt, start), lt(lessons.startsAt, end), isNull(lessons.cancelledAt)))
     .orderBy(asc(lessons.startsAt));
 }
 
@@ -35,19 +36,36 @@ export async function createLesson(db: Db, userId: string, groupId: string, inpu
   return lesson;
 }
 
-export async function moveLesson(db: Db, userId: string, groupId: string, lessonId: string, interval: Interval) {
-  const [lesson] = await db.update(lessons).set(interval).where(and(
-    eq(lessons.id, lessonId),
-    eq(lessons.groupId, groupId),
-    isNull(lessons.cancelledAt),
+export async function editLesson(db: Db, userId: string, groupId: string, lessonId: string, expected: LessonDetails, input: LessonDetails) {
+  const [lesson] = await db.update(lessons).set(input).where(and(
+    eq(lessons.id, lessonId), eq(lessons.groupId, groupId),
+    eq(lessons.title, expected.title), eq(lessons.kind, expected.kind),
+    sql`${lessons.location} is not distinct from ${expected.location}`,
+    sql`${lessons.meetingUrl} is not distinct from ${expected.meetingUrl}`,
     exists(ownerMembership(db, userId, groupId)),
-  )).returning();
+  )).returning({ id: lessons.id });
   return lesson ?? null;
 }
 
-export async function cancelLesson(db: Db, userId: string, groupId: string, lessonId: string) {
+function currentLesson(db: Db, userId: string, groupId: string, lessonId: string, expected: Interval) {
+  return and(
+    eq(lessons.id, lessonId),
+    eq(lessons.groupId, groupId),
+    eq(lessons.startsAt, expected.startsAt),
+    eq(lessons.endsAt, expected.endsAt),
+    exists(ownerMembership(db, userId, groupId)),
+  );
+}
+
+export async function moveLesson(db: Db, userId: string, groupId: string, lessonId: string, expected: Interval, interval: Interval) {
+  const [lesson] = await db.update(lessons).set(interval)
+    .where(and(currentLesson(db, userId, groupId, lessonId, expected), isNull(lessons.cancelledAt))).returning();
+  return lesson ?? null;
+}
+
+export async function cancelLesson(db: Db, userId: string, groupId: string, lessonId: string, expected: Interval) {
   const [lesson] = await db.update(lessons).set({ cancelledAt: sql`coalesce(${lessons.cancelledAt}, clock_timestamp())` })
-    .where(and(eq(lessons.id, lessonId), eq(lessons.groupId, groupId), exists(ownerMembership(db, userId, groupId))))
+    .where(currentLesson(db, userId, groupId, lessonId, expected))
     .returning();
   return lesson ?? null;
 }

@@ -1,14 +1,22 @@
 import { z } from "zod";
 
-export const assignmentInput = z.object({
-  title: z.string().trim().min(1, "Введите название.").max(160),
-  description: z.string().trim().min(1, "Введите описание.").max(10000),
-  deadline: z.iso.datetime({ local: true, precision: -1 }),
+export const assignmentContentInput = z.object({
+  title: z.string("Введите название задания.").trim().min(1, "Введите название задания.").max(160, "Сократите название задания до 160 символов.")
+    .refine((value) => !value.includes("\0"), "Удалите недопустимый символ из названия задания."),
+  description: z.string("Введите описание задания.").trim().min(1, "Введите описание задания.").max(10000, "Сократите описание задания до 10 000 символов.")
+    .refine((value) => !value.includes("\0"), "Удалите недопустимый символ из описания задания."),
+});
+
+export const assignmentInput = assignmentContentInput.extend({
+  deadline: z.iso.datetime({ local: true, precision: -1, error: "Выберите день и время дедлайна." }),
 });
 
 export const answerInput = z.object({
-  text: z.string().trim().max(10000),
-  url: z.string().trim().pipe(z.union([z.literal(""), z.url({ protocol: /^https$/ }).max(2048)])),
+  text: z.string("Введите текст ответа или оставьте поле пустым.").trim().max(10000, "Сократите текст ответа до 10 000 символов.")
+    .refine((value) => !value.includes("\0"), "Удалите недопустимый символ из текста ответа."),
+  url: z.string("Введите HTTPS-ссылку или оставьте поле пустым.").trim().pipe(z.union([
+    z.literal(""), z.url({ protocol: /^https$/, normalize: true }).max(2048),
+  ], "Введите корректную HTTPS-ссылку длиной до 2048 символов.")),
 }).refine((answer) => answer.text || answer.url, "Введите текст или HTTPS-ссылку.");
 
 export const gradeInput = z.enum(["1", "2", "3", "4", "5"]).transform(Number);

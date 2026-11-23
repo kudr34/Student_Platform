@@ -1,7 +1,8 @@
 "use client";
 
 import { useId, useRef, useState } from "react";
-import { timezoneLabel } from "../lib/course-format";
+import { deadlineFromLocal } from "@student/core/assignments/rules";
+import { futureCourseTime, timezoneLabel } from "../lib/course-format";
 
 const monthLabel = new Intl.DateTimeFormat("ru", { month: "long", year: "numeric", timeZone: "UTC" });
 const dayLabel = new Intl.DateTimeFormat("ru", { dateStyle: "long", timeZone: "UTC" });
@@ -9,19 +10,21 @@ const dateTimeLabel = new Intl.DateTimeFormat("ru", { dateStyle: "medium", timeS
 const weekdays = ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"];
 const dayOffsets: Record<string, number | undefined> = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 };
 
-export function DateTimePicker({ name, label, timezone, value, onChange, readOnly, end }: {
+export function DateTimePicker({ name, label, timezone, value, onChange, readOnly, disabled, end }: {
   name: string;
   label: string;
   timezone: string;
   value: string;
   onChange: (value: string) => void;
   readOnly?: boolean;
+  disabled?: boolean;
   end?: { name: string; value: string; onChange: (value: string) => void };
 }) {
   const id = useId();
   const dialog = useRef<HTMLDialogElement>(null);
   const timeInput = useRef<HTMLInputElement>(null);
   const [month, setMonth] = useState(new Date(Date.UTC(2000, 0, 1)));
+  const [earliestDay, setEarliestDay] = useState("");
   const [day, setDay] = useState("");
   const [time, setTime] = useState("");
   const [endTime, setEndTime] = useState("");
@@ -30,7 +33,9 @@ export function DateTimePicker({ name, label, timezone, value, onChange, readOnl
 
   function open() {
     const today = new Intl.DateTimeFormat("sv-SE", { timeZone: timezone, dateStyle: "short" }).format(new Date());
-    setMonth(new Date(`${(value || today).slice(0, 7)}-01T00:00:00Z`));
+    setEarliestDay(today);
+    const savedDay = value.slice(0, 10);
+    setMonth(new Date(`${(savedDay >= today ? savedDay : today).slice(0, 7)}-01T00:00:00Z`));
     setDay("");
     setTime(value.slice(11, 16));
     setEndTime(end?.value.slice(11, 16) ?? "");
@@ -40,7 +45,8 @@ export function DateTimePicker({ name, label, timezone, value, onChange, readOnl
     dialog.current?.showModal();
     requestAnimationFrame(() => {
       const days = dialog.current?.querySelector(".date-days");
-      (days?.querySelector<HTMLButtonElement>('[aria-pressed="true"]') ?? days?.querySelector("button"))?.focus();
+      (days?.querySelector<HTMLButtonElement>('button[aria-pressed="true"]:enabled')
+        ?? days?.querySelector<HTMLButtonElement>("button:enabled"))?.focus();
     });
   }
 
@@ -53,10 +59,20 @@ export function DateTimePicker({ name, label, timezone, value, onChange, readOnl
   function confirm() {
     if (!day || !time || (end && !endTime)) return;
     const start = `${day}T${time}`;
-    const finish = `${endDay || day}T${endTime}`;
-    if (end && (!/^\d{4}-\d{2}-\d{2}$/.test(endDay || day) || finish <= start)) {
-      setError("Укажите корректные дату и время окончания. Окончание должно быть позже начала.");
+    const startsAt = futureCourseTime(start, timezone);
+    if (startsAt === "invalid" || startsAt === "past") {
+      setError(startsAt === "past"
+        ? "Выберите время позже текущего времени в часовом поясе группы."
+        : "Укажите однозначное местное время в часовом поясе группы.");
       return;
+    }
+    const finish = `${endDay || day}T${endTime}`;
+    if (end) {
+      const endsAt = deadlineFromLocal(finish, timezone);
+      if (!endsAt || endsAt <= startsAt) {
+        setError("Укажите однозначное время окончания. Окончание должно быть позже начала.");
+        return;
+      }
     }
     onChange(start);
     end?.onChange(finish);
@@ -79,7 +95,7 @@ export function DateTimePicker({ name, label, timezone, value, onChange, readOnl
       {end && <input type="hidden" name={end.name} value={end.value} />}
       <span id={id}>{labelText}</span>
       {readOnly ? <output aria-labelledby={id}>{formatted}</output> : (
-        <button type="button" className="date-trigger" aria-haspopup="dialog"
+        <button type="button" className="date-trigger" aria-haspopup="dialog" disabled={disabled}
           aria-labelledby={`${id} ${id}-value`} onClick={open}>
           <span id={`${id}-value`}>{summary || "Выбрать день и время"}</span>
         </button>
@@ -105,7 +121,7 @@ export function DateTimePicker({ name, label, timezone, value, onChange, readOnl
                 onChange={(event) => { setEndTime(event.target.value); setError(""); }} /></label>
               <details open={endDay ? true : undefined}>
                 <summary>Окончание в другой день</summary>
-                <label>Дата окончания<input type="date" value={endDay}
+                <label>Дата окончания<input type="date" min={day} value={endDay}
                   onChange={(event) => { setEndDay(event.target.value); setError(""); }} /></label>
               </details>
             </>}
@@ -115,7 +131,8 @@ export function DateTimePicker({ name, label, timezone, value, onChange, readOnl
           <>
             <p>Шаг 1 из 2 · День</p>
             <div className="date-month">
-              <button type="button" aria-label="Предыдущий месяц" onClick={() => changeMonth(-1)}>‹</button>
+              <button type="button" aria-label="Предыдущий месяц"
+                disabled={month.toISOString().slice(0, 7) <= earliestDay.slice(0, 7)} onClick={() => changeMonth(-1)}>‹</button>
               <strong aria-live="polite">{monthLabel.format(month)}</strong>
               <button type="button" aria-label="Следующий месяц" onClick={() => changeMonth(1)}>›</button>
             </div>
@@ -131,7 +148,7 @@ export function DateTimePicker({ name, label, timezone, value, onChange, readOnl
               {Array.from({ length: count }, (_, index) => {
                 const date = new Date(Date.UTC(month.getUTCFullYear(), month.getUTCMonth(), index + 1));
                 const key = date.toISOString().slice(0, 10);
-                return <button type="button" key={key} aria-label={dayLabel.format(date)}
+                return <button type="button" key={key} aria-label={dayLabel.format(date)} disabled={key < earliestDay}
                   aria-pressed={key === value.slice(0, 10)} onClick={() => chooseDay(key)}>{index + 1}</button>;
               })}
             </div>
@@ -141,7 +158,8 @@ export function DateTimePicker({ name, label, timezone, value, onChange, readOnl
           {day && <>
             <button type="button" className="date-secondary" onClick={() => {
               setDay("");
-              requestAnimationFrame(() => dialog.current?.querySelector<HTMLButtonElement>(".date-days button")?.focus());
+              setError("");
+              requestAnimationFrame(() => dialog.current?.querySelector<HTMLButtonElement>(".date-days button:enabled")?.focus());
             }}>Изменить день</button>
             <button type="button" disabled={!time || (!!end && !endTime)} onClick={confirm}>Выбрать</button>
           </>}

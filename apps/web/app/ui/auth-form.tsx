@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { maxPasswordLength, minPasswordLength, signInSchema, signUpSchema } from "@student/core/auth/validation";
 import { authClient } from "../lib/auth-client";
+import { authErrorMessage, authNetworkError } from "../lib/auth-errors";
 
 export function AuthForm({ mode, returnTo }: { mode: "sign-up" | "sign-in"; returnTo: string }) {
   const [pending, setPending] = useState(false);
@@ -12,6 +13,7 @@ export function AuthForm({ mode, returnTo }: { mode: "sign-up" | "sign-in"; retu
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (pending) return;
     const fields = Object.fromEntries(new FormData(event.currentTarget));
     const submission = signingUp
       ? { mode: "sign-up" as const, parsed: signUpSchema.safeParse(fields) }
@@ -25,27 +27,35 @@ export function AuthForm({ mode, returnTo }: { mode: "sign-up" | "sign-in"; retu
 
     setError("");
     setPending(true);
+    const confirmationError = signingUp
+      ? "Не удалось подтвердить сеанс. Регистрация могла завершиться. Попробуйте войти в аккаунт."
+      : "Не удалось подтвердить вход. Обновите страницу, чтобы проверить сеанс.";
+    let verifySession = false;
     try {
       const result = submissionMode === "sign-up"
         ? await authClient.signUp.email(parsed.data)
         : await authClient.signIn.email(parsed.data);
       if (!result.error) {
+        verifySession = true;
+        const session = await authClient.getSession({ fetchOptions: { cache: "no-store" } });
+        if (session.error) {
+          setError(confirmationError);
+          return;
+        }
+        if (!session.data?.session || session.data.user.id !== result.data?.user.id) {
+          setError("Сеанс не сохранился. Разрешите cookies для этого адреса и войдите снова.");
+          return;
+        }
         window.location.assign(returnTo);
         return;
       }
-      switch (result.error.code) {
-        case "USER_ALREADY_EXISTS":
-        case "USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL":
-          setError("Этот email уже зарегистрирован.");
-          break;
-        case "INVALID_EMAIL_OR_PASSWORD":
-          setError("Неверный email или пароль.");
-          break;
-        default:
-          setError("Не удалось продолжить. Попробуйте ещё раз.");
-      }
+      setError(authErrorMessage(result.error, signingUp
+        ? "Сервер отклонил регистрацию. Проверьте данные и повторите попытку."
+        : "Сервер отклонил вход. Повторите попытку."));
     } catch {
-      setError("Не удалось связаться с сервером. Попробуйте ещё раз.");
+      setError(verifySession ? confirmationError : signingUp
+        ? "Не удалось получить ответ сервера. Регистрация могла завершиться. Попробуйте войти в аккаунт."
+        : authNetworkError);
     } finally {
       setPending(false);
     }
@@ -56,9 +66,9 @@ export function AuthForm({ mode, returnTo }: { mode: "sign-up" | "sign-in"; retu
       <h1>{signingUp ? "Регистрация" : "Вход"}</h1>
       <form method="post" onSubmit={submit}>
         {signingUp && (
-          <label>Отображаемое имя<input name="name" autoComplete="name" required /></label>
+          <label>Отображаемое имя<input name="name" autoComplete="name" disabled={pending} required /></label>
         )}
-        <label>Email<input name="email" type="email" autoComplete="email" required /></label>
+        <label>Email<input name="email" type="email" autoComplete="email" disabled={pending} required /></label>
         <label>
           Пароль
           <input
@@ -67,6 +77,7 @@ export function AuthForm({ mode, returnTo }: { mode: "sign-up" | "sign-in"; retu
             autoComplete={signingUp ? "new-password" : "current-password"}
             minLength={signingUp ? minPasswordLength : undefined}
             maxLength={maxPasswordLength}
+            disabled={pending}
             required
           />
         </label>

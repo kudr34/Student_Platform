@@ -1,4 +1,4 @@
-import { and, asc, eq, gt, isNull, or, sql } from "drizzle-orm";
+import { and, asc, eq, exists, gt, isNull, or, sql } from "drizzle-orm";
 import type { connectDatabase } from "../db";
 import { user } from "../db/auth-schema";
 import { assignments, submissions } from "../db/course-schema";
@@ -20,14 +20,25 @@ function assignmentMembership(db: Pick<Db, "select">, userId: string, assignment
     .where(eq(assignments.id, assignmentId));
 }
 
-export async function publishAssignment(db: Db, userId: string, groupId: string, input: {
-  title: string; description: string; deadlineAt: Date;
-}) {
+export type AssignmentContent = Pick<typeof assignments.$inferSelect, "title" | "description">;
+
+export async function publishAssignment(db: Db, userId: string, groupId: string, input: AssignmentContent & { deadlineAt: Date }) {
   const [owner] = await db.select({ role: memberships.role }).from(memberships)
     .where(and(eq(memberships.groupId, groupId), eq(memberships.userId, userId), eq(memberships.role, "owner")));
   if (!owner) return null;
   const [assignment] = await db.insert(assignments).values({ ...input, groupId }).returning();
   return assignment;
+}
+
+export async function editAssignment(db: Db, userId: string, groupId: string, assignmentId: string, expected: AssignmentContent, input: AssignmentContent) {
+  const owner = db.select({ userId: memberships.userId }).from(memberships)
+    .where(and(eq(memberships.groupId, groupId), eq(memberships.userId, userId), eq(memberships.role, "owner")));
+  const [assignment] = await db.update(assignments).set(input).where(and(
+    eq(assignments.id, assignmentId), eq(assignments.groupId, groupId),
+    eq(assignments.title, expected.title), eq(assignments.description, expected.description),
+    exists(owner),
+  )).returning({ id: assignments.id });
+  return assignment ?? null;
 }
 
 export function groupAssignments(db: Db, userId: string, groupId: string) {
