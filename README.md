@@ -2,35 +2,82 @@
 
 Лабораторная работа № 2. Преподаватель ведёт учебную группу, публикует задания, оценивает ответы и управляет занятиями. Ученик вступает по приглашению, сдаёт работы и видит своё расписание и оценки.
 
-## Запуск
+## Локальный запуск
 
-Понадобятся Node.js 22.13+ и PostgreSQL. Подключитесь к служебной базе `postgres` под администратором и один раз выполните SQL ниже. Если базы уже созданы, укажите выданные командой строки подключения в `.env`.
+### 1. Установите программы
+
+- Git для скачивания проекта. [Скачать Git](https://git-scm.com/install/)
+- Node.js 22.13 или новее. Подойдёт ветка 24 LTS. `npm` входит в комплект Node.js. [Скачать Node.js](https://nodejs.org/en/download)
+- PostgreSQL. Для новой установки подойдёт версия 18. При установке на Windows запомните пароль пользователя `postgres` и оставьте порт `5432`, если он свободен. [Скачать PostgreSQL](https://www.postgresql.org/download/)
+
+### 2. Скачайте проект и установите зависимости
+
+~~~bash
+git clone https://github.com/kudr34/Student_Platform.git
+cd Student_Platform
+npm ci
+~~~
+
+Дальше выполняйте команды `npm` из этой папки. В Windows PowerShell используйте `npm.cmd` вместо `npm`, например `npm.cmd ci`.
+
+### 3. Создайте базу данных
+
+Если вам уже выдали базу и строку подключения с правом применять миграции, переходите к шагу 4.
+
+Убедитесь, что сервер PostgreSQL запущен. Подключитесь к базе `postgres` под администратором PostgreSQL (обычно `postgres`) через SQL Shell (`psql`) или Query Tool в pgAdmin. Если `psql` доступен в терминале и у администратора есть пароль, используйте команду
+
+~~~bash
+psql -h 127.0.0.1 -p 5432 -U postgres -d postgres
+~~~
+
+В Ubuntu или Debian с настройками PostgreSQL по умолчанию можно подключиться через `sudo -u postgres psql -d postgres`.
+
+Один раз выполните каждую команду по отдельности. Пароль `dev_app_password` предназначен для локальной разработки.
 
 ~~~sql
 CREATE ROLE app_user LOGIN PASSWORD 'dev_app_password';
-CREATE ROLE app_test_user LOGIN PASSWORD 'dev_test_password';
 CREATE DATABASE app OWNER app_user;
-CREATE DATABASE app_test OWNER app_test_user;
 REVOKE CONNECT ON DATABASE app FROM PUBLIC;
-REVOKE CONNECT ON DATABASE app_test FROM PUBLIC;
 ~~~
 
-Пароли в примере предназначены для локальной разработки. Из корня проекта выполните:
+### 4. Настройте `.env` и запустите приложение
+
+Выйдите из `psql` командой `\q`, если открывали его в терминале. В корне проекта скопируйте шаблон настроек командой для вашей оболочки.
+
+Windows PowerShell
 
 ~~~powershell
-npm.cmd ci
 Copy-Item .env.example .env
+~~~
+
+Linux и macOS
+
+~~~bash
+cp .env.example .env
+~~~
+
+Сгенерируйте секрет для авторизации.
+
+~~~bash
 node -p "require('node:crypto').randomBytes(32).toString('base64url')"
 ~~~
 
-Поместите результат последней команды в `BETTER_AUTH_SECRET` в `.env`. При необходимости исправьте порты и строки подключения. Значение `BETTER_AUTH_URL` должно совпадать с адресом, по которому вы открываете приложение.
+Откройте `.env` и вставьте результат после `BETTER_AUTH_SECRET=`. Если параметры PostgreSQL отличаются от примера, укажите свою строку подключения в `DATABASE_URL`. Оставьте `BETTER_AUTH_URL=http://localhost:3000` для стандартного запуска.
 
-~~~powershell
-npm.cmd run db:migrate
-npm.cmd run dev
+При запущенном PostgreSQL примените миграции и запустите приложение.
+
+~~~bash
+npm run db:migrate
+npm run dev
 ~~~
 
-Откройте `http://localhost:3000`. В PowerShell используется `npm.cmd`. В других оболочках достаточно `npm`.
+Откройте [http://localhost:3000](http://localhost:3000) и нажмите «Зарегистрироваться», чтобы создать первый аккаунт. Для остановки сервера нажмите `Ctrl+C` в терминале.
+
+Если порт `3000` занят, укажите `BETTER_AUTH_URL=http://localhost:3001` в `.env` и запустите `npm run dev -w @student/web -- --port 3001`. Откройте [http://localhost:3001](http://localhost:3001).
+
+При следующем запуске достаточно включить PostgreSQL и выполнить `npm run dev`. После обновления проекта выполните `npm ci` и `npm run db:migrate` перед запуском.
+
+`npm run dev` ждёт, пока PostgreSQL примет подключение по `DATABASE_URL`, затем запускает Next.js. На Linux для локального PostgreSQL на порту `5432` команда при необходимости вызывает `.env.postgres/start`, если этот скрипт есть в рабочей копии.
 
 ## Проверка этапа 1
 
@@ -38,6 +85,16 @@ npm.cmd run dev
 2. Нажмите «Выйти». На главной появятся ссылки входа и регистрации. Попытка перейти напрямую на `/groups` снова ведёт на вход.
 3. Введите прежний email и неверный пароль. Форма должна показать ошибку. Введите верный пароль и проверьте, что открылось расписание.
 4. После выхода снова откройте регистрацию с тем же email. Форма должна сообщить, что email уже зарегистрирован.
+
+Для интеграционных тестов один раз создайте отдельную базу. Подключитесь к `postgres` под администратором и выполните команды по отдельности.
+
+~~~sql
+CREATE ROLE app_test_user LOGIN PASSWORD 'dev_test_password';
+CREATE DATABASE app_test OWNER app_test_user;
+REVOKE CONNECT ON DATABASE app_test FROM PUBLIC;
+~~~
+
+В `.env` проверьте, что `TEST_DATABASE_URL` указывает на `app_test`. При настройках из примера подходит значение из `.env.example`.
 
 ~~~powershell
 npm.cmd run test:unit
