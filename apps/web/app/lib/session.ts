@@ -4,7 +4,8 @@ import { getAuth } from "./auth";
 
 export async function currentUser() {
   try {
-    return (await getAuth().api.getSession({ headers: await headers() }))?.user;
+    const requestHeaders = await headers();
+    return (await getAuth().api.getSession({ headers: requestHeaders }))?.user;
   } catch (error) {
     unstable_rethrow(error);
     throw new Error("Unable to read the authentication session.");

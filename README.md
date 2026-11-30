@@ -2,7 +2,29 @@
 
 Лабораторная работа № 2. Преподаватель ведёт учебную группу, публикует задания, оценивает ответы и управляет занятиями. Ученик вступает по приглашению, сдаёт работы и видит своё расписание и оценки.
 
-## Локальный запуск
+## Запуск через Docker
+
+Установите Docker с Compose и откройте терминал в корне проекта. Node.js и PostgreSQL запустятся в контейнерах. [Установка Docker Compose](https://docs.docker.com/compose/install/)
+
+1. Скопируйте `.env.docker.example` в `.env.docker`. В Linux или macOS выполните `cp .env.docker.example .env.docker`, в PowerShell — `Copy-Item .env.docker.example .env.docker`.
+2. Сгенерируйте два случайных значения.
+
+   ~~~bash
+   docker run --rm node:24-bookworm-slim node -e "for (let i = 0; i < 2; i++) console.log(require('node:crypto').randomBytes(32).toString('base64url'))"
+   ~~~
+
+   Вставьте первую строку в `POSTGRES_PASSWORD`, вторую — в `BETTER_AUTH_SECRET`. Если хотите открывать сайт с других устройств в той же сети, укажите IP компьютера с Docker в `BETTER_AUTH_URL`, например `http://192.168.1.10:3000`. Используйте этот адрес на всех устройствах, включая компьютер с Docker.
+3. Соберите и запустите приложение.
+
+   ~~~bash
+   docker compose --env-file .env.docker up --build -d
+   ~~~
+
+   Приложение дождётся запуска PostgreSQL и применит миграции. Откройте [http://localhost:3000](http://localhost:3000) или адрес из `BETTER_AUTH_URL`. Чтобы посмотреть журнал запуска, выполните `docker compose --env-file .env.docker logs -f web`.
+
+Для остановки выполните `docker compose --env-file .env.docker down`. Данные сохранятся в томе Docker. Для повторного запуска достаточно `docker compose --env-file .env.docker up -d`. После обновления исходников добавьте `--build`.
+
+## Локальный запуск без Docker
 
 ### 1. Установите программы
 

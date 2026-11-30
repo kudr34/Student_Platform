@@ -3,6 +3,7 @@ node_modules/
 .npm-cache/
 .env*
 !.env.example
+!.env.docker.example
 *.tsbuildinfo
 next-env.d.ts
 /graphify-out/

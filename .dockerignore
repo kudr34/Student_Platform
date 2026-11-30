@@ -1,0 +1,17 @@
+*
+!package.json
+!package-lock.json
+!tsconfig.base.json
+!apps
+!apps/web
+!apps/web/**
+!packages
+!packages/core
+!packages/core/**
+!packages/tests
+!packages/tests/package.json
+**/.env*
+**/.next
+**/node_modules
+**/*.tsbuildinfo
+**/next-env.d.ts
