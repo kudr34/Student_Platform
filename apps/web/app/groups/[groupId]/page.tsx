@@ -18,6 +18,7 @@ import { GroupSchedule } from "../group-schedule";
 import { GroupJournal } from "../group-journal";
 
 const statusLabels = { active: "Действует", expired: "Срок истёк", revoked: "Отозвано" };
+const roleLabels = { owner: "Владелец", assistant: "Ассистент", student: "Ученик" };
 
 export default async function GroupPage({ params }: { params: Promise<{ groupId: string }> }) {
   const { groupId } = await params;
@@ -35,13 +36,15 @@ export default async function GroupPage({ params }: { params: Promise<{ groupId:
   ]));
   return (
     <Workspace name={user.name} section="groups">
-      <h1>{group.name}</h1>
-      <p>Роль · {group.role === "owner" ? "Владелец" : "Ученик"}</p>
-      <p>Часовой пояс · {timezoneLabel(group.timezone)}</p>
-      <nav className="section-links" aria-label="Разделы группы">
-        <a href="#group-schedule">Занятия</a>
-        <a href="#group-assignments">Задания</a>
-      </nav>
+      <header className="group-header">
+        <h1>{group.name}</h1>
+        <p>Роль: {roleLabels[group.role]}</p>
+        <p>Часовой пояс: {timezoneLabel(group.timezone)}</p>
+        <nav className="section-links" aria-label="Разделы группы">
+          <a className="primary-link" href="#group-schedule">Занятия</a>
+          <a className="primary-link" href="#group-assignments">Задания</a>
+        </nav>
+      </header>
       <GroupSchedule groupId={groupId} timezone={group.timezone} owner={group.role === "owner"} lessons={lessons} />
       <section className="course-card">
         <h2 id="group-assignments">Задания</h2>

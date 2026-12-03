@@ -6,5 +6,6 @@ node_modules/
 !.env.docker.example
 *.tsbuildinfo
 next-env.d.ts
+otchet_student_platform.docx
 /graphify-out/
 /Info/

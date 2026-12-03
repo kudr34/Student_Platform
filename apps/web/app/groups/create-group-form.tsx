@@ -12,7 +12,7 @@ export function CreateGroupForm() {
     runFormAction(() => createGroupAction(previous, data)), "");
 
   return (
-    <form action={action}>
+    <form className="create-group-form" action={action}>
       <label>Название группы<input name="name" maxLength={120} required readOnly={pending} value={name} onChange={(event) => setName(event.target.value)} /></label>
       <label>Часовой пояс<input name="timezone" required readOnly={pending} value={timezone} onChange={(event) => setTimezone(event.target.value)} /></label>
       <ActionFeedback message={error} returnTo="/groups" />

@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { after, before, test } from "node:test";
-import { assignmentDetails, editAssignment, gradeAnswer, groupAssignments, groupJournal, publishAssignment, saveAnswer, upcomingDeadlines } from "@student/core/assignments";
+import {
+  assignmentDetails, calendarDeadlines, editAssignment, gradeAnswer, groupAssignments, groupJournal,
+  overdueDeadlines, publishAssignment, saveAnswer, studentProgress, upcomingDeadlines,
+} from "@student/core/assignments";
 import { submissionStatus } from "@student/core/assignments/rules";
 import { user } from "@student/core/db";
 import { createGroup, createInvite, joinGroup } from "@student/core/groups";
@@ -87,6 +90,9 @@ test("publishing, submission and grading are scoped to the actual group and the 
   assert.equal(journal.find((row) => row.assignment.id === assignment.id)?.answer?.grade, 5);
   assert.equal(otherJournal.find((row) => row.assignment.id === assignment.id)?.answer?.grade, null);
   assert.deepEqual(await groupAssignments(db, outsider, groupId), []);
+  assert.equal((await studentProgress(db, student)).find((row) => row.assignmentId === assignment.id)?.grade, 5);
+  assert.equal((await studentProgress(db, other)).find((row) => row.assignmentId === assignment.id)?.grade, null);
+  assert.deepEqual(await studentProgress(db, outsider), []);
 });
 
 test("concurrent submissions do not overwrite and grading uses the reviewed revision once", async () => {
@@ -136,8 +142,12 @@ test("dashboard shows ordered pending deadlines and only non-cancelled lessons f
   const soon = await publish(owner, groupId, new Date(now + 3600000));
   await publish(outsider, otherGroup);
   assert.deepEqual((await upcomingDeadlines(db, student)).map(({ id }) => id), [soon.id, later.id]);
+  assert.deepEqual((await calendarDeadlines(db, student, soon.deadlineAt, later.deadlineAt)).map(({ id }) => id), [soon.id]);
+  assert.deepEqual((await overdueDeadlines(db, student, soon.deadlineAt)).map(({ id }) => id), [soon.id]);
   await saveAnswer(db, student, soon.id, 0, answer);
   assert.deepEqual((await upcomingDeadlines(db, student)).map(({ id }) => id), [later.id]);
+  assert.deepEqual(await calendarDeadlines(db, student, soon.deadlineAt, later.deadlineAt), []);
+  assert.deepEqual(await overdueDeadlines(db, student, soon.deadlineAt), []);
 
   for (const [group, kind, cancelled] of [[groupId, "practice", false], [groupId, "lecture", false],
     [groupId, "practice", true], [otherGroup, "lecture", false]] as const) {

@@ -17,10 +17,11 @@ export default async function GroupsPage() {
       <section className="course-card">
         <h2>Список групп</h2>
         {!groups.length ? <p>У вас пока нет групп.</p> : (
-          <ul className="course-list">{groups.map((group) => (
+          <ul className="course-list group-list">{groups.map((group) => (
             <li key={group.id}>
               <Link href={`/groups/${group.id}`}>
-                <span>{group.name}<small>{roles[group.role]}</small></span>
+                <span>{group.name}<small>Статус: {roles[group.role]}</small></span>
+                <span className="primary-link group-open">Открыть</span>
               </Link>
             </li>
           ))}</ul>

@@ -29,7 +29,7 @@ test("only a group's owner may manage its invites", () => {
 test("authentication accepts only known local routes as return destinations", () => {
   const path = `/invite/${"a".repeat(43)}`;
   const uuid = "26b94653-f326-4ba9-be71-28af36df6e9b";
-  for (const valid of [path, "/groups", `/groups/${uuid}`, `/assignments/${uuid}`]) {
+  for (const valid of [path, "/groups", "/chats", "/progress", `/groups/${uuid}`, `/assignments/${uuid}`]) {
     assert.equal(loginReturnPath(valid), valid);
   }
   for (const invalid of [undefined, [path], "/groups/123", "https://example.com", "//example.com", path + "/extra", `/groups/${uuid}?next=/`]) {

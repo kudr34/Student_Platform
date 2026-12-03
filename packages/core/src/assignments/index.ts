@@ -1,4 +1,4 @@
-import { and, asc, eq, exists, gt, isNull, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, exists, gt, gte, isNull, lt, lte, or, sql } from "drizzle-orm";
 import type { connectDatabase } from "../db";
 import { user } from "../db/auth-schema";
 import { assignments, submissions } from "../db/course-schema";
@@ -73,18 +73,57 @@ export async function groupJournal(db: Db, userId: string, groupId: string, now 
   return { tasks, rows };
 }
 
-export function upcomingDeadlines(db: Db, userId: string) {
+function memberDeadlines(db: Db, userId: string) {
   return db.select({ id: assignments.id, title: assignments.title, deadlineAt: assignments.deadlineAt, group: groups.name, timezone: groups.timezone })
     .from(assignments)
     .innerJoin(groups, eq(groups.id, assignments.groupId))
     .innerJoin(memberships, and(eq(memberships.groupId, groups.id), eq(memberships.userId, userId)))
-    .leftJoin(submissions, and(eq(submissions.assignmentId, assignments.id), eq(submissions.studentId, userId)))
-    .where(and(
-      gt(assignments.deadlineAt, sql`now()`),
-      or(eq(memberships.role, "owner"), and(gt(assignments.deadlineAt, memberships.joinedAt), isNull(submissions.id))),
-    ))
+    .leftJoin(submissions, and(eq(submissions.assignmentId, assignments.id), eq(submissions.studentId, userId)));
+}
+
+function visibleDeadline() {
+  return or(eq(memberships.role, "owner"), and(gt(assignments.deadlineAt, memberships.joinedAt), isNull(submissions.id)));
+}
+
+export function upcomingDeadlines(db: Db, userId: string, now = new Date()) {
+  return memberDeadlines(db, userId)
+    .where(and(gt(assignments.deadlineAt, now), visibleDeadline()))
     .orderBy(asc(assignments.deadlineAt))
     .limit(10);
+}
+
+export function calendarDeadlines(db: Db, userId: string, start: Date, end: Date) {
+  return memberDeadlines(db, userId)
+    .where(and(gte(assignments.deadlineAt, start), lt(assignments.deadlineAt, end), visibleDeadline()))
+    .orderBy(asc(assignments.deadlineAt));
+}
+
+export function overdueDeadlines(db: Db, userId: string, now: Date) {
+  return memberDeadlines(db, userId)
+    .where(and(
+      eq(memberships.role, "student"),
+      gt(assignments.deadlineAt, memberships.joinedAt),
+      lte(assignments.deadlineAt, now),
+      isNull(submissions.id),
+    ))
+    .orderBy(desc(assignments.deadlineAt))
+    .limit(3);
+}
+
+export function studentProgress(db: Db, userId: string) {
+  return db.select({
+    groupId: groups.id,
+    groupName: groups.name,
+    assignmentId: assignments.id,
+    assignmentTitle: assignments.title,
+    answerId: submissions.id,
+    grade: submissions.grade,
+  }).from(memberships)
+    .innerJoin(groups, eq(groups.id, memberships.groupId))
+    .leftJoin(assignments, and(eq(assignments.groupId, groups.id), gt(assignments.deadlineAt, memberships.joinedAt)))
+    .leftJoin(submissions, and(eq(submissions.assignmentId, assignments.id), eq(submissions.studentId, userId)))
+    .where(and(eq(memberships.userId, userId), eq(memberships.role, "student")))
+    .orderBy(asc(groups.name), asc(assignments.deadlineAt));
 }
 
 export async function assignmentDetails(db: Db, userId: string, assignmentId: string) {

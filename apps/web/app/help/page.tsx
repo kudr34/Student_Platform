@@ -5,7 +5,7 @@ import { Workspace } from "../ui/workspace";
 export default async function HelpPage() {
   const user = await currentUser();
   const guide = (
-    <>
+    <div className="help-content">
       <h1>Справка</h1>
       <section className="course-card">
         <h2>Вступить в группу</h2>
@@ -24,7 +24,7 @@ export default async function HelpPage() {
         <h2>Управлять расписанием</h2>
         <p>Владелец группы может добавить занятие в «Расписании группы». Укажите время в часовом поясе группы и аудиторию или HTTPS-ссылку. Пункт «Перенести занятие» меняет время. Отменённое занятие остаётся в расписании группы с пометкой.</p>
       </section>
-    </>
+    </div>
   );
   return user ? <Workspace name={user.name} section="help">{guide}</Workspace> : <>{guide}<Link href="/">На главную</Link></>;
 }

@@ -28,7 +28,7 @@ export function inviteStatus(invite: { expiresAt: Date; revokedAt: Date | null }
 
 export function loginReturnPath(value: unknown) {
   if (typeof value !== "string") return "/";
-  if (value === "/groups") return value;
+  if (value === "/groups" || value === "/chats" || value === "/progress") return value;
   if (value.startsWith("/invite/") && inviteTokenSchema.safeParse(value.slice("/invite/".length)).success) return value;
   for (const prefix of ["/groups/", "/assignments/"]) {
     if (value.startsWith(prefix) && groupIdSchema.safeParse(value.slice(prefix.length)).success) return value;
